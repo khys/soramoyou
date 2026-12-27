@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RemoteViews only inflates a fixed set of view classes
+     (FrameLayout/ImageView/TextView/TextClock/...). A plain
+     android.view.View here makes the launcher show
+     「ウィジェットを読み込めません」, so the tap zone is a
+     FrameLayout. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#1D2129">
+    <ImageView
+        android:id="@+id/widget_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY" />
+    <!-- Minute-accurate clock without waking the app; the bitmap
+         leaves this area blank. -->
+    <TextClock
+        android:id="@+id/widget_clock_text"
+        android:layout_width="160dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="10dp"
+        android:format24Hour="HH:mm"
+        android:format12Hour="HH:mm"
+        android:textColor="#F5F7FA"
+        android:textSize="42sp"
+        android:textStyle="bold" />
+    <!-- Time/alarm tap zone opens the alarm app. The bitmap's left
+         column (time/date/alarm/current weather) is 46% of the
+         width, so the zone spans the same 46% via weights instead
+         of a fixed dp width that left the alarm text outside it
+         on wide widgets. The right spacer has no click handler,
+         so taps there fall through to the root (open app). -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/widget_alarm_zone"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="46" />
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="54" />
+    </LinearLayout>
+    <!-- Fallback line shown only if rendering fails. -->
+    <TextView
+        android:id="@+id/widget_message"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:textColor="#F5F7FA"
+        android:textSize="14sp"
+        android:visibility="gone" />
+</FrameLayout>

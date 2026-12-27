@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">そら模様</string>
+    <string name="widget_clock_description">時刻・次のアラーム・現在の天気・週間予報</string>
+    <string name="widget_weather_description">現在の天気と6時間分の時間ごと予報</string>
+</resources>

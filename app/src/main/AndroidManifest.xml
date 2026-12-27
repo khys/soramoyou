@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- versionCode 5 / versionName 0.5 — keep in sync with build-manual.sh and app/build.gradle -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.khys.soramoyou">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Package visibility for opening the alarm app from the
+         widget: without this, getLaunchIntentForPackage /
+         resolveActivity return null on Android 11+. -->
+    <queries>
+        <package android:name="jp.tanyu.SmartAlarmFree" />
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+    </queries>
+
+    <application android:name="io.github.khys.soramoyou.SoramoyouApp"
+        android:label="そら模様" android:theme="@style/AppTheme"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false">
+        <activity android:name="io.github.khys.soramoyou.MainActivity" android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <receiver android:name="io.github.khys.soramoyou.ClockWidgetProvider"
+            android:exported="true" android:label="そら模様 統合時計">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_clock_info" />
+        </receiver>
+        <receiver android:name="io.github.khys.soramoyou.WeatherWidgetProvider"
+            android:exported="true" android:label="そら模様 天気">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_weather_info" />
+        </receiver>
+        <receiver android:name="io.github.khys.soramoyou.AlarmClickReceiver"
+            android:exported="false" />
+        <receiver android:name="io.github.khys.soramoyou.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
