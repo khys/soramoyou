@@ -1,0 +1,12 @@
+build-manual/
+build-aab/
+build/
+app/build/
+.gradle/
+*.apk
+*.aab
+*.idsig
+preview/
+local.properties
+__pycache__/
+PLAY-PREP.md
