@@ -2269,7 +2269,7 @@ public class MainActivity extends Activity {
         card.addView(sourceRow("地図・住所検索",
                 "国土地理院 地理院タイル",
                 "https://maps.gsi.go.jp/development/ichiran.html"));
-        TextView version = note("そら模様 v0.6");
+        TextView version = note("そら模様 v0.7");
         version.setPadding(0, dp(10), 0, 0);
         card.addView(version);
         return card;

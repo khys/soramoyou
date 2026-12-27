@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- versionCode 6 / versionName 0.6 — keep in sync with build-manual.sh and app/build.gradle -->
+<!-- versionCode 7 / versionName 0.7 — keep in sync with build-manual.sh and app/build.gradle -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.khys.soramoyou">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -34,6 +34,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name="io.github.khys.soramoyou.ClockWidgetConfigureActivity"
+            android:exported="true" android:label="ウィジェットの表示項目">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
         <receiver android:name="io.github.khys.soramoyou.ClockWidgetProvider"

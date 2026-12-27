@@ -168,6 +168,47 @@ public class WeatherLogicTest {
         eq("news blank stored", "",
                 WeatherLogic.chooseNewsPackage("  ", false));
 
+        // Clock widget display items: default all on (incl. widgets
+        // placed before the setting existed), per-instance mask
+        WeatherLogic.ClockWidgetItems all =
+                WeatherLogic.ClockWidgetItems.all();
+        check("widget items default all on", all.date && all.alarm
+                && all.week && all.warning && all.news && all.hasBar());
+        eq("widget items all mask",
+                WeatherLogic.ClockWidgetItems.ALL, all.toMask());
+        WeatherLogic.ClockWidgetItems unset =
+                WeatherLogic.ClockWidgetItems.fromMask(-1);
+        check("widget items unset = all on", unset.date && unset.alarm
+                && unset.week && unset.warning && unset.news);
+        WeatherLogic.ClockWidgetItems minimal =
+                WeatherLogic.ClockWidgetItems.fromMask(0);
+        check("widget items none on", !minimal.date && !minimal.alarm
+                && !minimal.week && !minimal.warning && !minimal.news
+                && !minimal.hasBar());
+        WeatherLogic.ClockWidgetItems noDateWeek =
+                new WeatherLogic.ClockWidgetItems(
+                        false, true, false, true, true);
+        WeatherLogic.ClockWidgetItems roundTrip =
+                WeatherLogic.ClockWidgetItems.fromMask(
+                        noDateWeek.toMask());
+        check("widget items round trip", !roundTrip.date
+                && roundTrip.alarm && !roundTrip.week
+                && roundTrip.warning && roundTrip.news
+                && roundTrip.hasBar());
+        WeatherLogic.ClockWidgetItems unknownBits =
+                WeatherLogic.ClockWidgetItems.fromMask(
+                        WeatherLogic.ClockWidgetItems.ALL | 1024);
+        check("widget items unknown bits ignored", unknownBits.date
+                && unknownBits.news
+                && unknownBits.toMask()
+                        == WeatherLogic.ClockWidgetItems.ALL);
+        check("widget bar news only",
+                new WeatherLogic.ClockWidgetItems(
+                        true, false, true, true, true).hasBar());
+        check("widget bar alarm only",
+                new WeatherLogic.ClockWidgetItems(
+                        true, true, true, true, false).hasBar());
+
         System.out.println("WeatherLogicTest: " + passed + " passed, "
                 + failed + " failed");
         if (failed > 0) System.exit(1);

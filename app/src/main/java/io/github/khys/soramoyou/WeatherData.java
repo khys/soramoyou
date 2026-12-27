@@ -163,6 +163,29 @@ public final class WeatherData {
         return pkg;
     }
 
+    /** Display items of one placed clock widget, by appWidgetId.
+     * No stored value (widgets placed before v0.7) = all on. */
+    public static WeatherLogic.ClockWidgetItems clockWidgetItems(
+            Context ctx, int widgetId) {
+        return WeatherLogic.ClockWidgetItems.fromMask(prefs(ctx)
+                .getInt("widget_clock_items_" + widgetId, -1));
+    }
+
+    public static void setClockWidgetItems(Context ctx, int widgetId,
+            WeatherLogic.ClockWidgetItems items) {
+        prefs(ctx).edit().putInt("widget_clock_items_" + widgetId,
+                items.toMask()).apply();
+    }
+
+    public static void clearClockWidgetItems(Context ctx,
+                                             int[] widgetIds) {
+        SharedPreferences.Editor editor = prefs(ctx).edit();
+        for (int id : widgetIds) {
+            editor.remove("widget_clock_items_" + id);
+        }
+        editor.apply();
+    }
+
     public static boolean hasLocationPermission(Context ctx) {
         return ctx.checkSelfPermission(
                 Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -256,7 +279,7 @@ public final class WeatherData {
                 (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10000);
         c.setReadTimeout(10000);
-        c.setRequestProperty("User-Agent", "Soramoyou/0.6");
+        c.setRequestProperty("User-Agent", "Soramoyou/0.7");
         int status = c.getResponseCode();
         if (status < 200 || status >= 300) {
             c.disconnect();

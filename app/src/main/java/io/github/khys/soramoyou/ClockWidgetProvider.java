@@ -31,6 +31,12 @@ public class ClockWidgetProvider extends AppWidgetProvider {
     }
 
     @Override
+    public void onDeleted(Context ctx, int[] ids) {
+        // Drop the per-instance display settings with the widget.
+        WeatherData.clearClockWidgetItems(ctx, ids);
+    }
+
+    @Override
     public void onAppWidgetOptionsChanged(Context ctx,
                                           AppWidgetManager mgr, int id,
                                           Bundle newOptions) {

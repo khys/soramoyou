@@ -26,6 +26,68 @@ public final class WeatherLogic {
         return MODEL_AUTO;
     }
 
+    /** Display items of one placed clock widget. Time and current
+     * weather are always shown; the rest can be turned off per
+     * widget instance (not app-wide), so duplicated information on
+     * the home screen can be removed where it overlaps. The
+     * default is everything on: the widget stays complete as a
+     * standalone app widget, and widgets placed before this
+     * setting existed render exactly as before. Stored as a bit
+     * mask in preferences, keyed by appWidgetId. */
+    public static final class ClockWidgetItems {
+        public static final int BIT_DATE = 1;
+        public static final int BIT_ALARM = 2;
+        public static final int BIT_WEEK = 4;
+        public static final int BIT_WARNING = 8;
+        public static final int BIT_NEWS = 16;
+        public static final int ALL = BIT_DATE | BIT_ALARM | BIT_WEEK
+                | BIT_WARNING | BIT_NEWS;
+
+        public final boolean date;
+        public final boolean alarm;
+        public final boolean week;
+        public final boolean warning;
+        public final boolean news;
+
+        public ClockWidgetItems(boolean date, boolean alarm,
+                                boolean week, boolean warning,
+                                boolean news) {
+            this.date = date;
+            this.alarm = alarm;
+            this.week = week;
+            this.warning = warning;
+            this.news = news;
+        }
+
+        public static ClockWidgetItems all() {
+            return fromMask(ALL);
+        }
+
+        /** Unknown bits are ignored; a negative mask (no stored
+         * setting) means everything on. */
+        public static ClockWidgetItems fromMask(int mask) {
+            if (mask < 0) mask = ALL;
+            return new ClockWidgetItems(
+                    (mask & BIT_DATE) != 0,
+                    (mask & BIT_ALARM) != 0,
+                    (mask & BIT_WEEK) != 0,
+                    (mask & BIT_WARNING) != 0,
+                    (mask & BIT_NEWS) != 0);
+        }
+
+        public int toMask() {
+            return (date ? BIT_DATE : 0) | (alarm ? BIT_ALARM : 0)
+                    | (week ? BIT_WEEK : 0)
+                    | (warning ? BIT_WARNING : 0)
+                    | (news ? BIT_NEWS : 0);
+        }
+
+        /** The bottom bar exists only while it holds something. */
+        public boolean hasBar() {
+            return alarm || news;
+        }
+    }
+
     public static String modelLabel(String model) {
         String normalized = normalizeModel(model);
         for (int i = 0; i < MODEL_VALUES.length; i++) {

@@ -10,6 +10,8 @@
     android:maxResizeHeight="200dp"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_clock"
+    android:configure="io.github.khys.soramoyou.ClockWidgetConfigureActivity"
+    android:widgetFeatures="reconfigurable"
     android:description="@string/widget_clock_description"
     android:previewImage="@mipmap/ic_launcher"
     android:resizeMode="horizontal|vertical"

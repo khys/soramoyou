@@ -321,27 +321,52 @@ public final class Draw {
                                      String dateLabel, String alarmLabel,
                                      String warning, boolean drawTime,
                                      String sampleTime) {
+        return widgetClock(w, h, placeName, forecast, dateLabel,
+                alarmLabel, warning, drawTime, sampleTime,
+                WeatherLogic.ClockWidgetItems.all());
+    }
+
+    /** Clock widget with per-instance display items. Time and
+     * current weather always show; turning an item off gives its
+     * space to what remains instead of leaving a blank: no week
+     * widens the left column to the full width, no date moves the
+     * current line up and enlarges it, no alarm and no news drops
+     * the bottom bar entirely. */
+    public static Bitmap widgetClock(int w, int h, String placeName,
+                                     WeatherLogic.Forecast forecast,
+                                     String dateLabel, String alarmLabel,
+                                     String warning, boolean drawTime,
+                                     String sampleTime,
+                                     WeatherLogic.ClockWidgetItems items) {
+        if (items == null) items = WeatherLogic.ClockWidgetItems.all();
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         background(c, w, h);
-        float barH = h * 0.18f;
-        float warnH = warning == null || warning.isEmpty() ? 0 : h * 0.15f;
+        float barH = items.hasBar() ? h * 0.18f : 0;
+        float warnH = !items.warning || warning == null
+                || warning.isEmpty() ? 0 : h * 0.15f;
         float mainH = h - barH - warnH;
         float pad = w * 0.045f;
-        float leftW = w * 0.46f;
+        float leftW = items.week ? w * 0.46f : w - pad;
 
         if (drawTime) {
             Paint time = textPaint(WIDGET_TEXT, mainH * 0.34f, true,
                     Paint.Align.LEFT);
             c.drawText(sampleTime, pad, mainH * 0.50f, time);
         }
-        Paint date = textPaint(WIDGET_TEXT, mainH * 0.092f, false,
-                Paint.Align.LEFT);
-        c.drawText(ellipsize(date, dateLabel, leftW - pad),
-                pad, mainH * 0.74f, date);
+        if (items.date) {
+            Paint date = textPaint(WIDGET_TEXT, mainH * 0.092f, false,
+                    Paint.Align.LEFT);
+            c.drawText(ellipsize(date, dateLabel, leftW - pad),
+                    pad, mainH * 0.74f, date);
+        }
 
         WeatherLogic.Current cur = forecast == null ? null : forecast.current;
-        Paint now = textPaint(WIDGET_TEXT, mainH * 0.092f, false,
+        // Without the date line the current weather takes its row
+        // and grows; without the week it may use the full width.
+        float nowSize = items.date ? mainH * 0.092f : mainH * 0.115f;
+        float nowY = items.date ? mainH * 0.96f : mainH * 0.82f;
+        Paint now = textPaint(WIDGET_TEXT, nowSize, !items.date,
                 Paint.Align.LEFT);
         String nowLine = cur == null
                 ? placeName + " 天気を取得中…"
@@ -350,9 +375,9 @@ public final class Draw {
                         + " 体感" + WeatherLogic.tempC(cur.apparent);
         fitText(now, nowLine, leftW - pad, mainH * 0.070f);
         c.drawText(ellipsize(now, nowLine, leftW - pad),
-                pad, mainH * 0.96f, now);
+                pad, nowY, now);
 
-        if (forecast != null) {
+        if (items.week && forecast != null) {
             List<WeatherLogic.Day> days = forecast.days;
             int count = Math.min(6, days.size());
             float areaX = leftW + w * 0.01f;
@@ -382,36 +407,46 @@ public final class Draw {
             }
         }
         drawWarning(c, w, mainH, warnH, warning);
-        drawClockBottomBar(c, w, h, barH, pad, alarmLabel);
+        if (items.hasBar()) {
+            drawClockBottomBar(c, w, h, barH, pad, alarmLabel, items);
+        }
         return bmp;
     }
 
     /** Bottom bar of the clock widget: next alarm large on the left
-     * (tap opens the alarm app), news launch pill on the right. */
+     * (tap opens the alarm app), news launch pill on the right.
+     * Either side can be off; the remaining side gets the width. */
     private static void drawClockBottomBar(Canvas c, int w, int h,
                                            float barH, float pad,
-                                           String alarmLabel) {
+                                           String alarmLabel,
+                                           WeatherLogic.ClockWidgetItems
+                                                   items) {
         float top = h - barH;
         Paint divider = paint(0xFF333A46);
         divider.setStrokeWidth(Math.max(1.5f, barH * 0.02f));
         c.drawLine(pad, top, w - pad, top, divider);
 
         float cy = top + barH * 0.54f;
-        boolean hasAlarm = alarmLabel != null && !alarmLabel.isEmpty()
-                && !"なし".equals(alarmLabel);
-        bellIcon(c, pad + barH * 0.26f, cy, barH * 0.52f,
-                hasAlarm ? WIDGET_AMBER : WIDGET_MUTED);
-        Paint alarm = textPaint(hasAlarm ? WIDGET_TEXT : WIDGET_MUTED,
-                barH * 0.50f, hasAlarm, Paint.Align.LEFT);
-        String alarmText = "アラーム "
-                + (alarmLabel == null || alarmLabel.isEmpty()
-                        ? "なし" : alarmLabel);
-        float alarmX = pad + barH * 0.62f;
-        // Alarm tap zone is the left 60% of the bar.
-        fitText(alarm, alarmText, w * 0.60f - alarmX, barH * 0.34f);
-        c.drawText(ellipsize(alarm, alarmText, w * 0.60f - alarmX),
-                alarmX, cy + barH * 0.18f, alarm);
+        if (items.alarm) {
+            boolean hasAlarm = alarmLabel != null && !alarmLabel.isEmpty()
+                    && !"なし".equals(alarmLabel);
+            bellIcon(c, pad + barH * 0.26f, cy, barH * 0.52f,
+                    hasAlarm ? WIDGET_AMBER : WIDGET_MUTED);
+            Paint alarm = textPaint(hasAlarm ? WIDGET_TEXT : WIDGET_MUTED,
+                    barH * 0.50f, hasAlarm, Paint.Align.LEFT);
+            String alarmText = "アラーム "
+                    + (alarmLabel == null || alarmLabel.isEmpty()
+                            ? "なし" : alarmLabel);
+            float alarmX = pad + barH * 0.62f;
+            // Alarm tap zone is the left 60% of the bar, or the
+            // whole bar when the news pill is off.
+            float alarmRight = items.news ? w * 0.60f : w - pad;
+            fitText(alarm, alarmText, alarmRight - alarmX, barH * 0.34f);
+            c.drawText(ellipsize(alarm, alarmText, alarmRight - alarmX),
+                    alarmX, cy + barH * 0.18f, alarm);
+        }
 
+        if (!items.news) return;
         // News pill, right-aligned; its tap zone is the right 38%.
         Paint news = textPaint(WIDGET_BLUE, barH * 0.46f, true,
                 Paint.Align.LEFT);

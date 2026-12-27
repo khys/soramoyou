@@ -157,6 +157,10 @@ final class WidgetSupport {
         int h = size[1] * 3;
         WeatherLogic.Place place = WeatherData.widgetPlace(ctx);
         WeatherLogic.Forecast forecast = cachedForecast(ctx, place);
+        // Per-instance display items; no stored setting (widgets
+        // placed before v0.7) means everything on, as before.
+        WeatherLogic.ClockWidgetItems items =
+                WeatherData.clockWidgetItems(ctx, id);
         Bitmap bmp;
         if (place == null) {
             bmp = Draw.widgetMessage(w, h,
@@ -169,7 +173,7 @@ final class WidgetSupport {
             // effect; null (none, or fetch failed) keeps it absent.
             bmp = Draw.widgetClock(w, h, place.shortLabel(), forecast,
                     Draw.dateLabelNow(), nextAlarmLabel(ctx), warning,
-                    false, "");
+                    false, "", items);
         }
         RemoteViews rv = new RemoteViews(ctx.getPackageName(),
                 R.layout.widget_clock);
@@ -180,16 +184,26 @@ final class WidgetSupport {
                 android.view.View.GONE);
         rv.setOnClickPendingIntent(R.id.widget_root,
                 openAppIntent(ctx, id, "weather"));
-        rv.setOnClickPendingIntent(R.id.widget_alarm_zone,
-                alarmClickIntent(ctx, id));
+        // Without the bottom bar the main area is taller; let the
+        // clock text grow into it a little (capped so HH:mm still
+        // fits its fixed width).
+        rv.setTextViewTextSize(R.id.widget_clock_text,
+                android.util.TypedValue.COMPLEX_UNIT_SP,
+                items.hasBar() ? 40f : 48f);
+        // Tap zones follow what is drawn: a zone whose item is off
+        // opens そら模様 instead of an invisible target.
+        PendingIntent alarmTap = items.alarm
+                ? alarmClickIntent(ctx, id)
+                : openAppIntent(ctx, id, "weather");
+        rv.setOnClickPendingIntent(R.id.widget_alarm_zone, alarmTap);
         rv.setOnClickPendingIntent(R.id.widget_alarm_bar_zone,
-                alarmClickIntent(ctx, id));
+                alarmTap);
         rv.setOnClickPendingIntent(R.id.widget_news_zone,
-                newsClickIntent(ctx, id));
+                items.news ? newsClickIntent(ctx, id)
+                        : openAppIntent(ctx, id, "weather"));
         // Belt and braces: the clock text itself also opens the
         // alarm app, in case the zone is ever covered.
-        rv.setOnClickPendingIntent(R.id.widget_clock_text,
-                alarmClickIntent(ctx, id));
+        rv.setOnClickPendingIntent(R.id.widget_clock_text, alarmTap);
         mgr.updateAppWidget(id, rv);
     }
 
