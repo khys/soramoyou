@@ -126,6 +126,43 @@ public final class WeatherData {
         return p != null ? p : selectedPlace(ctx);
     }
 
+    /** News app chosen for the clock widget button; "" = unset. */
+    public static String newsPackageStored(Context ctx) {
+        return prefs(ctx).getString("news_package", "");
+    }
+
+    public static void setNewsPackage(Context ctx, String pkg,
+                                      String label) {
+        prefs(ctx).edit()
+                .putString("news_package", pkg == null ? "" : pkg)
+                .putString("news_label", label == null ? "" : label)
+                .apply();
+    }
+
+    /** Effective news package: stored choice, else 日経電子版 when
+     * installed, else "" (button opens settings). */
+    public static String newsPackage(Context ctx) {
+        boolean defaultInstalled = ctx.getPackageManager()
+                .getLaunchIntentForPackage(
+                        WeatherLogic.NEWS_DEFAULT_PACKAGE) != null;
+        return WeatherLogic.chooseNewsPackage(
+                newsPackageStored(ctx), defaultInstalled);
+    }
+
+    /** Display label for the chosen news app, for settings. */
+    public static String newsLabel(Context ctx) {
+        String pkg = newsPackage(ctx);
+        if (pkg.isEmpty()) return "未設定";
+        String stored = prefs(ctx).getString("news_label", "");
+        if (pkg.equals(newsPackageStored(ctx)) && !stored.isEmpty()) {
+            return stored;
+        }
+        if (WeatherLogic.NEWS_DEFAULT_PACKAGE.equals(pkg)) {
+            return "日経電子版";
+        }
+        return pkg;
+    }
+
     public static boolean hasLocationPermission(Context ctx) {
         return ctx.checkSelfPermission(
                 Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -219,7 +256,7 @@ public final class WeatherData {
                 (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10000);
         c.setReadTimeout(10000);
-        c.setRequestProperty("User-Agent", "Soramoyou/0.5");
+        c.setRequestProperty("User-Agent", "Soramoyou/0.6");
         int status = c.getResponseCode();
         if (status < 200 || status >= 300) {
             c.disconnect();

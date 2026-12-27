@@ -478,7 +478,7 @@ public class MapView extends View {
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
-            conn.setRequestProperty("User-Agent", "Soramoyou/0.5");
+            conn.setRequestProperty("User-Agent", "Soramoyou/0.6");
             int status = conn.getResponseCode();
             if (status < 200 || status >= 300) return null;
             byte[] bytes;

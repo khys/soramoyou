@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Canvas;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -29,6 +30,7 @@ import android.widget.Toast;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -2132,6 +2134,15 @@ public class MainActivity extends Activity {
                 "統合時計と天気ウィジェットの両方に使います。"
                         + "約30分ごとに更新されます。"));
 
+        Button news = button("ニュースボタンで開くアプリ　"
+                + WeatherData.newsLabel(this), false);
+        news.setOnClickListener(v -> pickNewsApp());
+        card.addView(news);
+        card.addView(note(
+                "統合時計ウィジェットの「ニュース」で開きます。"
+                        + "未設定のときは、日経電子版があればそれを"
+                        + "開きます。"));
+
         Button model = button("予報モデル　"
                 + WeatherLogic.modelLabel(WeatherData.model(this)), false);
         model.setOnClickListener(v -> pickModel());
@@ -2172,6 +2183,59 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** Pick the app the clock widget's news button opens, from
+     * installed launchable apps (日経電子版 pinned first). */
+    private void pickNewsApp() {
+        Intent main = new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> resolved = getPackageManager()
+                .queryIntentActivities(main, 0);
+        List<String> labels = new ArrayList<>();
+        List<String> packages = new ArrayList<>();
+        for (ResolveInfo info : resolved) {
+            String pkg = info.activityInfo.packageName;
+            if (pkg.equals(getPackageName())
+                    || packages.contains(pkg)) {
+                continue;
+            }
+            packages.add(pkg);
+            labels.add(String.valueOf(
+                    info.loadLabel(getPackageManager())));
+        }
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < packages.size(); i++) order.add(i);
+        Collections.sort(order, (a, b) -> {
+            boolean aDefault = WeatherLogic.NEWS_DEFAULT_PACKAGE
+                    .equals(packages.get(a));
+            boolean bDefault = WeatherLogic.NEWS_DEFAULT_PACKAGE
+                    .equals(packages.get(b));
+            if (aDefault != bDefault) return aDefault ? -1 : 1;
+            return labels.get(a).compareTo(labels.get(b));
+        });
+        List<String> sortedLabels = new ArrayList<>();
+        List<String> sortedPackages = new ArrayList<>();
+        for (int i : order) {
+            sortedLabels.add(labels.get(i));
+            sortedPackages.add(packages.get(i));
+        }
+        int checked = sortedPackages.indexOf(
+                WeatherData.newsPackage(this));
+        new AlertDialog.Builder(this)
+                .setTitle("ニュースボタンで開くアプリ")
+                .setSingleChoiceItems(
+                        sortedLabels.toArray(new String[0]), checked,
+                        (dialog, which) -> {
+                            dialog.dismiss();
+                            WeatherData.setNewsPackage(this,
+                                    sortedPackages.get(which),
+                                    sortedLabels.get(which));
+                            buildSettingsTab();
+                            WidgetSupport.updateAll(this, false);
+                        })
+                .setNegativeButton("キャンセル", null)
+                .show();
+    }
+
     private void pickModel() {
         int checked = 0;
         for (int i = 0; i < WeatherLogic.MODEL_VALUES.length; i++) {
@@ -2205,7 +2269,7 @@ public class MainActivity extends Activity {
         card.addView(sourceRow("地図・住所検索",
                 "国土地理院 地理院タイル",
                 "https://maps.gsi.go.jp/development/ichiran.html"));
-        TextView version = note("そら模様 v0.5");
+        TextView version = note("そら模様 v0.6");
         version.setPadding(0, dp(10), 0, 0);
         card.addView(version);
         return card;

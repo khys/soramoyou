@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- versionCode 5 / versionName 0.5 — keep in sync with build-manual.sh and app/build.gradle -->
+<!-- versionCode 6 / versionName 0.6 — keep in sync with build-manual.sh and app/build.gradle -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.khys.soramoyou">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -10,8 +10,16 @@
          resolveActivity return null on Android 11+. -->
     <queries>
         <package android:name="jp.tanyu.SmartAlarmFree" />
+        <!-- 日経電子版: default target of the widget news button. -->
+        <package android:name="com.nikkei.newspaper" />
         <intent>
             <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <!-- Enumerate launchable apps for the news-app picker and
+             resolve the chosen app's launch intent. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 

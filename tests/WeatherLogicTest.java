@@ -153,6 +153,21 @@ public class WeatherLogicTest {
                 forecast.hoursOf("2027-01-01").isEmpty());
         eq("today", "2026-12-26", forecast.today(now).date);
 
+        // Widget news button package choice
+        eq("news stored wins", "jp.example.news",
+                WeatherLogic.chooseNewsPackage("jp.example.news", true));
+        eq("news stored wins without default", "jp.example.news",
+                WeatherLogic.chooseNewsPackage("jp.example.news", false));
+        eq("news default when unset + installed",
+                WeatherLogic.NEWS_DEFAULT_PACKAGE,
+                WeatherLogic.chooseNewsPackage("", true));
+        eq("news unset when default missing", "",
+                WeatherLogic.chooseNewsPackage("", false));
+        eq("news null stored", WeatherLogic.NEWS_DEFAULT_PACKAGE,
+                WeatherLogic.chooseNewsPackage(null, true));
+        eq("news blank stored", "",
+                WeatherLogic.chooseNewsPackage("  ", false));
+
         System.out.println("WeatherLogicTest: " + passed + " passed, "
                 + failed + " failed");
         if (failed > 0) System.exit(1);

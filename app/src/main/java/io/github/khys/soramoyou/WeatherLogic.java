@@ -383,6 +383,25 @@ public final class WeatherLogic {
                 + alarm.get(Calendar.DAY_OF_MONTH) + " " + time;
     }
 
+    // ---------- widget news button ----------
+
+    /** 日経電子版 (default news app when installed). */
+    public static final String NEWS_DEFAULT_PACKAGE =
+            "com.nikkei.newspaper";
+
+    /** Package the widget news button opens: the user's stored
+     * choice when set, else 日経電子版 when installed, else ""
+     * (unset; the button then opens settings instead). A stored
+     * choice whose app was uninstalled is handled by the caller
+     * falling back to settings, not silently switching apps. */
+    public static String chooseNewsPackage(String stored,
+                                           boolean defaultInstalled) {
+        if (stored != null && !stored.trim().isEmpty()) {
+            return stored.trim();
+        }
+        return defaultInstalled ? NEWS_DEFAULT_PACKAGE : "";
+    }
+
     private static long epochDay(Calendar cal) {
         Calendar copy = (Calendar) cal.clone();
         copy.set(Calendar.HOUR_OF_DAY, 0);

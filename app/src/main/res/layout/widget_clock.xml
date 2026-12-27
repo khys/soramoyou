@@ -2,8 +2,12 @@
 <!-- RemoteViews only inflates a fixed set of view classes
      (FrameLayout/ImageView/TextView/TextClock/...). A plain
      android.view.View here makes the launcher show
-     「ウィジェットを読み込めません」, so the tap zone is a
-     FrameLayout. -->
+     「ウィジェットを読み込めません」, so tap zones are FrameLayouts.
+     Tap zones mirror the bitmap layout in Draw.widgetClock:
+     top 82% = main area (left 46% opens the alarm app, rest opens
+     そら模様), bottom 18% = bar (left 60% alarm, right 38% news).
+     The bar is always the bottom 18% whether or not the warning
+     row (drawn just above the bar) is showing. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -21,31 +25,51 @@
         android:layout_width="160dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:format24Hour="HH:mm"
         android:format12Hour="HH:mm"
         android:textColor="#F5F7FA"
-        android:textSize="42sp"
+        android:textSize="40sp"
         android:textStyle="bold" />
-    <!-- Time/alarm tap zone opens the alarm app. The bitmap's left
-         column (time/date/alarm/current weather) is 46% of the
-         width, so the zone spans the same 46% via weights instead
-         of a fixed dp width that left the alarm text outside it
-         on wide widgets. The right spacer has no click handler,
-         so taps there fall through to the root (open app). -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="horizontal">
-        <FrameLayout
-            android:id="@+id/widget_alarm_zone"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="46" />
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="54" />
+        android:orientation="vertical">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="82"
+            android:orientation="horizontal">
+            <FrameLayout
+                android:id="@+id/widget_alarm_zone"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="46" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="54" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="18"
+            android:orientation="horizontal">
+            <FrameLayout
+                android:id="@+id/widget_alarm_bar_zone"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="60" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="2" />
+            <FrameLayout
+                android:id="@+id/widget_news_zone"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="38" />
+        </LinearLayout>
     </LinearLayout>
     <!-- Fallback line shown only if rendering fails. -->
     <TextView

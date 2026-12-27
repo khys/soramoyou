@@ -89,6 +89,7 @@ public class PreviewMain {
         save(Draw.widgetWeather(1000, 440, "南アルプス市", forecast,
                 "レベル2大雨注意報・乾燥注意報（南アルプス市）"),
                 dir, "widget-weather-warning.png");
+        savePreviewV06(forecast);
         save(Draw.widgetMessage(1000, 440,
                 "天気を取得できませんでした\nタップして開く"),
                 dir, "widget-message.png");
@@ -102,6 +103,52 @@ public class PreviewMain {
         save(appDisaster(), dir, "app-disaster-320.png");
         save(appDisasterDetail(), dir, "app-disaster-detail-320.png");
         save(appMapPin(), dir, "app-map-pin-320.png");
+    }
+
+    /** v0.6 clock-widget preview sheet: normal, warning row, and
+     * the narrowest/shortest widget size, all from the real Draw
+     * code. Written next to the project as preview-v06.png. */
+    static void savePreviewV06(WeatherLogic.Forecast forecast)
+            throws Exception {
+        Bitmap normal = Draw.widgetClock(1000, 440, "東京", forecast,
+                Draw.dateLabelNow(), "明日 10:00", null, true, "19:41");
+        Bitmap warning = Draw.widgetClock(1000, 440, "南アルプス市",
+                forecast, Draw.dateLabelNow(), "12/31 23:59",
+                "レベル3大雨警報・雷注意報（南アルプス市）", true, "19:41");
+        Bitmap narrow = Draw.widgetClock(750, 300, "南アルプス市",
+                forecast, "12/31(木)", "なし", null, true, "23:59");
+        int gap = 28;
+        int labelH = 44;
+        int w = 1000 + gap * 2;
+        int h = gap + labelH + 440 + gap + labelH + 440 + gap
+                + labelH + 300 + gap;
+        BufferedImage sheet = new BufferedImage(w, h,
+                BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = sheet.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(new Color(0xEE, 0xF0, 0xF3));
+        g.fillRect(0, 0, w, h);
+        g.setColor(new Color(0x23, 0x2F, 0x3E));
+        g.setFont(new Font("SansSerif", Font.BOLD, 30));
+        int y = gap;
+        g.drawString("通常（アラーム拡大＋ニュースボタン）", gap,
+                y + 32);
+        y += labelH;
+        g.drawImage(normal.toBufferedImage(), gap, y, null);
+        y += 440 + gap;
+        g.drawString("警報行あり（最長級のアラーム表示）", gap, y + 32);
+        y += labelH;
+        g.drawImage(warning.toBufferedImage(), gap, y, null);
+        y += 440 + gap;
+        g.drawString("最小サイズ 250x100dp・アラームなし・長い地点名",
+                gap, y + 32);
+        y += labelH;
+        g.drawImage(narrow.toBufferedImage(), gap, y, null);
+        g.dispose();
+        File out = new File("preview-v06.png");
+        ImageIO.write(sheet, "png", out);
+        System.out.println(out.getPath());
     }
 
     // ---- app-screen dimension checks (320dp wide, font 1.3x) ----

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Gradleを使わず Android SDK build-tools だけで APK を作るスクリプト
-# バージョン: versionCode 5 / versionName 0.5
+# バージョン: versionCode 6 / versionName 0.6
 # (AndroidManifest / app/build.gradle と合わせて変更すること)
 # SORAMOYOU_UNSIGNED=1 のときは署名せず build-manual/aligned.apk で止める
 # (CI の署名なしビルド用)。
@@ -17,7 +17,7 @@ echo "[1/6] aapt2 compile"
 aapt2 compile --dir app/src/main/res -o "$OUT/res.zip"
 echo "[2/6] aapt2 link"
 aapt2 link -o "$OUT/unsigned.apk" -I "$AJAR" --manifest app/src/main/AndroidManifest.xml \
-  --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 36 --version-code 5 --version-name 0.5 "$OUT/res.zip"
+  --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 36 --version-code 6 --version-name 0.6 "$OUT/res.zip"
 echo "[3/6] javac"
 find app/src/main/java "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 javac -encoding UTF-8 -source 8 -target 8 -cp "$AJAR" -d "$OUT/classes" @"$OUT/sources.txt" 2>/dev/null || \

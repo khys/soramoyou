@@ -98,6 +98,10 @@ final class WidgetSupport {
                         android.view.View.GONE);
                 rv.setViewVisibility(R.id.widget_alarm_zone,
                         android.view.View.GONE);
+                rv.setViewVisibility(R.id.widget_alarm_bar_zone,
+                        android.view.View.GONE);
+                rv.setViewVisibility(R.id.widget_news_zone,
+                        android.view.View.GONE);
             }
             rv.setViewVisibility(R.id.widget_message,
                     android.view.View.VISIBLE);
@@ -178,6 +182,10 @@ final class WidgetSupport {
                 openAppIntent(ctx, id, "weather"));
         rv.setOnClickPendingIntent(R.id.widget_alarm_zone,
                 alarmClickIntent(ctx, id));
+        rv.setOnClickPendingIntent(R.id.widget_alarm_bar_zone,
+                alarmClickIntent(ctx, id));
+        rv.setOnClickPendingIntent(R.id.widget_news_zone,
+                newsClickIntent(ctx, id));
         // Belt and braces: the clock text itself also opens the
         // alarm app, in case the zone is ever covered.
         rv.setOnClickPendingIntent(R.id.widget_clock_text,
@@ -233,7 +241,7 @@ final class WidgetSupport {
         open.putExtra(MainActivity.EXTRA_TAB, tab);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        return PendingIntent.getActivity(ctx, id * 2, open,
+        return PendingIntent.getActivity(ctx, id * 4, open,
                 PendingIntent.FLAG_UPDATE_CURRENT
                         | PendingIntent.FLAG_IMMUTABLE);
     }
@@ -247,6 +255,28 @@ final class WidgetSupport {
      * alarm's showIntent is itself an activity PendingIntent
      * created by the alarm app, so hand it to the launcher
      * directly; the tap then carries the launch exemption. */
+    /** News button: direct activity PendingIntent (same
+     * background-launch reason as the alarm tap). Unset or
+     * uninstalled choice opens the settings tab instead, where
+     * the app can be picked. */
+    private static PendingIntent newsClickIntent(Context ctx, int id) {
+        String pkg = WeatherData.newsPackage(ctx);
+        if (!pkg.isEmpty()) {
+            Intent launch = ctx.getPackageManager()
+                    .getLaunchIntentForPackage(pkg);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                        | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                logAlarmRoute(ctx, "news route: launch " + pkg);
+                return PendingIntent.getActivity(ctx, id * 4 + 2,
+                        launch, PendingIntent.FLAG_UPDATE_CURRENT
+                                | PendingIntent.FLAG_IMMUTABLE);
+            }
+        }
+        logAlarmRoute(ctx, "news route: settings (unset)");
+        return openAppIntent(ctx, id, "settings");
+    }
+
     private static String lastAlarmRouteLogged;
 
     private static PendingIntent alarmClickIntent(Context ctx, int id) {
@@ -263,14 +293,14 @@ final class WidgetSupport {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             logAlarmRoute(ctx, "alarm route: smart alarm launch");
-            return PendingIntent.getActivity(ctx, id * 2 + 1, launch,
+            return PendingIntent.getActivity(ctx, id * 4 + 1, launch,
                     PendingIntent.FLAG_UPDATE_CURRENT
                             | PendingIntent.FLAG_IMMUTABLE);
         }
         Intent clock = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
         clock.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         logAlarmRoute(ctx, "alarm route: show alarms");
-        return PendingIntent.getActivity(ctx, id * 2 + 1, clock,
+        return PendingIntent.getActivity(ctx, id * 4 + 1, clock,
                 PendingIntent.FLAG_UPDATE_CURRENT
                         | PendingIntent.FLAG_IMMUTABLE);
     }

@@ -310,7 +310,12 @@ public final class Draw {
 
     /** 案A integrated clock. When drawTime is false the time area is
      * left blank for the RemoteViews TextClock overlay (minute
-     * accuracy without waking the app); previews pass true. */
+     * accuracy without waking the app); previews pass true.
+     * Layout: main area (time/date/current + 6 days), then the
+     * warning row while issued, then a fixed bottom bar holding the
+     * next alarm (large, left) and the news launch pill (right).
+     * The bar is always the bottom 18% so the RemoteViews tap zones
+     * line up whether or not a warning is showing. */
     public static Bitmap widgetClock(int w, int h, String placeName,
                                      WeatherLogic.Forecast forecast,
                                      String dateLabel, String alarmLabel,
@@ -319,49 +324,33 @@ public final class Draw {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         background(c, w, h);
-        float warnH = warning == null || warning.isEmpty() ? 0 : h * 0.16f;
-        float contentH = h - warnH;
+        float barH = h * 0.18f;
+        float warnH = warning == null || warning.isEmpty() ? 0 : h * 0.15f;
+        float mainH = h - barH - warnH;
         float pad = w * 0.045f;
         float leftW = w * 0.46f;
 
         if (drawTime) {
-            Paint time = textPaint(WIDGET_TEXT, contentH * 0.30f, true,
+            Paint time = textPaint(WIDGET_TEXT, mainH * 0.34f, true,
                     Paint.Align.LEFT);
-            c.drawText(sampleTime, pad, contentH * 0.46f, time);
+            c.drawText(sampleTime, pad, mainH * 0.50f, time);
         }
-        Paint date = textPaint(WIDGET_TEXT, contentH * 0.078f, false,
+        Paint date = textPaint(WIDGET_TEXT, mainH * 0.092f, false,
                 Paint.Align.LEFT);
         c.drawText(ellipsize(date, dateLabel, leftW - pad),
-                pad, contentH * 0.68f, date);
-        if (alarmLabel != null && !alarmLabel.isEmpty()) {
-            // Smaller alarm segment so date + alarm fit the left column
-            // instead of ellipsizing the alarm time away.
-            float alarmX = pad + date.measureText(dateLabel)
-                    + contentH * 0.045f;
-            Paint alarm = textPaint(WIDGET_MUTED, contentH * 0.066f,
-                    false, Paint.Align.LEFT);
-            String alarmText = "アラーム " + alarmLabel;
-            while (alarm.getTextSize() > contentH * 0.05f
-                    && alarmX + alarm.measureText(alarmText)
-                            > leftW - pad * 0.4f) {
-                alarm.setTextSize(alarm.getTextSize() * 0.92f);
-            }
-            c.drawText(ellipsize(alarm, alarmText,
-                    leftW - pad * 0.4f - alarmX),
-                    alarmX, contentH * 0.68f, alarm);
-        }
+                pad, mainH * 0.74f, date);
 
         WeatherLogic.Current cur = forecast == null ? null : forecast.current;
-        Paint now = textPaint(WIDGET_TEXT, contentH * 0.082f, false,
+        Paint now = textPaint(WIDGET_TEXT, mainH * 0.092f, false,
                 Paint.Align.LEFT);
         String nowLine = cur == null
                 ? placeName + " 天気を取得中…"
                 : placeName + " " + WeatherLogic.weatherName(cur.weatherCode)
                         + " " + WeatherLogic.tempC(cur.temp)
                         + " 体感" + WeatherLogic.tempC(cur.apparent);
-        fitText(now, nowLine, leftW - pad, contentH * 0.062f);
+        fitText(now, nowLine, leftW - pad, mainH * 0.070f);
         c.drawText(ellipsize(now, nowLine, leftW - pad),
-                pad, contentH * 0.88f, now);
+                pad, mainH * 0.96f, now);
 
         if (forecast != null) {
             List<WeatherLogic.Day> days = forecast.days;
@@ -375,25 +364,117 @@ public final class Draw {
                 float cx = areaX + colW * (i + 0.5f);
                 Paint dow = textPaint(
                         d.date.equals(todayStr) ? WIDGET_AMBER : WIDGET_TEXT,
-                        contentH * 0.075f, d.date.equals(todayStr),
+                        mainH * 0.088f, d.date.equals(todayStr),
                         Paint.Align.CENTER);
                 c.drawText(WeatherLogic.weekdayLabel(d.date), cx,
-                        contentH * 0.20f, dow);
-                weatherIcon(c, cx, contentH * 0.42f, colW * 0.72f,
+                        mainH * 0.22f, dow);
+                weatherIcon(c, cx, mainH * 0.46f, colW * 0.72f,
                         d.weatherCode, true, WIDGET_BG);
-                Paint temps = textPaint(WIDGET_TEXT, contentH * 0.066f,
+                Paint temps = textPaint(WIDGET_TEXT, mainH * 0.078f,
                         false, Paint.Align.CENTER);
                 c.drawText(WeatherLogic.temp(d.high) + "/"
                                 + WeatherLogic.temp(d.low),
-                        cx, contentH * 0.72f, temps);
-                Paint prob = textPaint(WIDGET_BLUE, contentH * 0.064f,
+                        cx, mainH * 0.76f, temps);
+                Paint prob = textPaint(WIDGET_BLUE, mainH * 0.076f,
                         false, Paint.Align.CENTER);
                 c.drawText(WeatherLogic.percent(d.precipProbMax), cx,
-                        contentH * 0.90f, prob);
+                        mainH * 0.96f, prob);
             }
         }
-        drawWarning(c, w, h, warnH, warning);
+        drawWarning(c, w, mainH, warnH, warning);
+        drawClockBottomBar(c, w, h, barH, pad, alarmLabel);
         return bmp;
+    }
+
+    /** Bottom bar of the clock widget: next alarm large on the left
+     * (tap opens the alarm app), news launch pill on the right. */
+    private static void drawClockBottomBar(Canvas c, int w, int h,
+                                           float barH, float pad,
+                                           String alarmLabel) {
+        float top = h - barH;
+        Paint divider = paint(0xFF333A46);
+        divider.setStrokeWidth(Math.max(1.5f, barH * 0.02f));
+        c.drawLine(pad, top, w - pad, top, divider);
+
+        float cy = top + barH * 0.54f;
+        boolean hasAlarm = alarmLabel != null && !alarmLabel.isEmpty()
+                && !"なし".equals(alarmLabel);
+        bellIcon(c, pad + barH * 0.26f, cy, barH * 0.52f,
+                hasAlarm ? WIDGET_AMBER : WIDGET_MUTED);
+        Paint alarm = textPaint(hasAlarm ? WIDGET_TEXT : WIDGET_MUTED,
+                barH * 0.50f, hasAlarm, Paint.Align.LEFT);
+        String alarmText = "アラーム "
+                + (alarmLabel == null || alarmLabel.isEmpty()
+                        ? "なし" : alarmLabel);
+        float alarmX = pad + barH * 0.62f;
+        // Alarm tap zone is the left 60% of the bar.
+        fitText(alarm, alarmText, w * 0.60f - alarmX, barH * 0.34f);
+        c.drawText(ellipsize(alarm, alarmText, w * 0.60f - alarmX),
+                alarmX, cy + barH * 0.18f, alarm);
+
+        // News pill, right-aligned; its tap zone is the right 38%.
+        Paint news = textPaint(WIDGET_BLUE, barH * 0.46f, true,
+                Paint.Align.LEFT);
+        String newsText = "ニュース";
+        float iconW = barH * 0.52f;
+        float pillPad = barH * 0.30f;
+        float pillW = pillPad * 2 + iconW + barH * 0.16f
+                + news.measureText(newsText);
+        float pillH = barH * 0.72f;
+        float pillRight = w - pad;
+        float pillLeft = pillRight - pillW;
+        float pillTop = top + (barH - pillH) / 2f;
+        Paint pill = paint(WIDGET_BLUE);
+        pill.setStyle(Paint.Style.STROKE);
+        pill.setStrokeWidth(Math.max(2f, barH * 0.035f));
+        c.drawRoundRect(pillLeft, pillTop, pillRight, pillTop + pillH,
+                pillH / 2f, pillH / 2f, pill);
+        newspaperIcon(c, pillLeft + pillPad + iconW / 2f, cy,
+                iconW, WIDGET_BLUE);
+        c.drawText(newsText,
+                pillLeft + pillPad + iconW + barH * 0.16f,
+                cy + barH * 0.17f, news);
+    }
+
+    /** Simple bell glyph centred at (cx, cy); size is its height. */
+    private static void bellIcon(Canvas c, float cx, float cy,
+                                 float size, int color) {
+        float u = size / 100f;
+        Paint p = paint(color);
+        Path body = new Path();
+        body.moveTo(cx - 34 * u, cy + 26 * u);
+        body.lineTo(cx - 22 * u, cy + 6 * u);
+        body.lineTo(cx - 22 * u, cy - 14 * u);
+        body.quadTo(cx - 22 * u, cy - 38 * u, cx, cy - 38 * u);
+        body.quadTo(cx + 22 * u, cy - 38 * u, cx + 22 * u, cy - 14 * u);
+        body.lineTo(cx + 22 * u, cy + 6 * u);
+        body.lineTo(cx + 34 * u, cy + 26 * u);
+        body.close();
+        c.drawPath(body, p);
+        c.drawCircle(cx, cy - 44 * u, 7 * u, p);
+        c.drawCircle(cx, cy + 40 * u, 9 * u, p);
+    }
+
+    /** Simple newspaper glyph centred at (cx, cy); size is its width. */
+    private static void newspaperIcon(Canvas c, float cx, float cy,
+                                      float size, int color) {
+        float u = size / 100f;
+        Paint outline = paint(color);
+        outline.setStyle(Paint.Style.STROKE);
+        outline.setStrokeWidth(9 * u);
+        c.drawRoundRect(cx - 42 * u, cy - 36 * u, cx + 30 * u,
+                cy + 36 * u, 8 * u, 8 * u, outline);
+        Paint line = paint(color);
+        line.setStrokeWidth(8 * u);
+        line.setStrokeCap(Paint.Cap.ROUND);
+        c.drawLine(cx - 28 * u, cy - 18 * u, cx + 16 * u,
+                cy - 18 * u, line);
+        c.drawLine(cx - 28 * u, cy, cx + 16 * u, cy, line);
+        c.drawLine(cx - 28 * u, cy + 18 * u, cx + 2 * u,
+                cy + 18 * u, line);
+        // Folded edge on the right.
+        c.drawLine(cx + 42 * u, cy - 24 * u, cx + 42 * u,
+                cy + 36 * u, line);
     }
 
     /** 案B weather-focused widget: current + next 6 hours. */
@@ -460,7 +541,7 @@ public final class Draw {
                         contentH * 0.90f, prob);
             }
         }
-        drawWarning(c, w, h, warnH, warning);
+        drawWarning(c, w, contentH, warnH, warning);
         return bmp;
     }
 
@@ -472,14 +553,15 @@ public final class Draw {
         }
     }
 
-    private static void drawWarning(Canvas c, int w, int h, float warnH,
-                                    String warning) {
+    /** Warning row occupying [top, top + warnH]. */
+    private static void drawWarning(Canvas c, int w, float top,
+                                    float warnH, String warning) {
         if (warnH <= 0 || warning == null || warning.isEmpty()) return;
         float pad = w * 0.045f;
         Paint p = textPaint(WIDGET_AMBER, warnH * 0.62f, true,
                 Paint.Align.LEFT);
         c.drawText(ellipsize(p, "⚠ " + warning, w - pad * 2),
-                pad, h - warnH * 0.30f, p);
+                pad, top + warnH * 0.72f, p);
     }
 
     public static String dateLabelNow() {
