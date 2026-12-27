@@ -1,13 +1,32 @@
+# push / pull request: JVMテストと署名なしAPKビルド。
+# workflow_dispatch（release_aab=true、既定）か v* タグ push:
+#   上記に加えて統一鍵で署名したAABを作り、署名検証のうえ
+#   アーティファクトとして保存する。Playへのアップロードはしない。
+# 鍵はリポジトリの Actions Secrets にのみ置く（値はここに書かない）:
+#   MUSE_UNIFIED_KEYSTORE_B64       統一鍵 keystore の base64
+#   MUSE_UNIFIED_KEYSTORE_PASSWORD  そのパスワード
 name: Build
 
 on:
   push:
+    tags: ["v*"]
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_aab:
+        description: "統一鍵署名済みAABも作る"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      SIGN_AAB: ${{ (github.event_name == 'workflow_dispatch' && inputs.release_aab) || startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -38,3 +57,57 @@ jobs:
         with:
           name: soramoyou-unsigned
           path: build-manual/aligned.apk
+
+      - name: Restore signing key from secrets
+        if: env.SIGN_AAB == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.MUSE_UNIFIED_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MUSE_UNIFIED_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "ERROR: MUSE_UNIFIED_KEYSTORE_B64 / MUSE_UNIFIED_KEYSTORE_PASSWORD secret is not registered" >&2
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/muse-unified.keystore"
+          printf '%s' "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/.keystore-password"
+          chmod 600 "$RUNNER_TEMP/muse-unified.keystore" "$RUNNER_TEMP/.keystore-password"
+
+      - name: Build signed release AAB
+        if: env.SIGN_AAB == 'true'
+        env:
+          MUSE_UNIFIED_KS: ${{ runner.temp }}/muse-unified.keystore
+          MUSE_UNIFIED_PW_FILE: ${{ runner.temp }}/.keystore-password
+        run: |
+          export ANDROID_TOOLCHAIN="$RUNNER_TEMP/toolchain"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "build-tools;36.0.0" >/dev/null
+          mkdir -p "$ANDROID_TOOLCHAIN/dl"
+          curl -fsSL -o "$ANDROID_TOOLCHAIN/dl/bundletool-all-1.18.3.jar" \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          bash build-manual.sh
+          bash build-aab.sh
+
+      - name: Verify AAB signature
+        if: env.SIGN_AAB == 'true'
+        env:
+          EXPECTED_SHA256: "85:A5:B4:D2:11:1E:6C:0C:04:E4:00:55:27:E6:04:B6:A2:BB:A4:2D:35:74:11:07:73:E5:BD:D5:58:DD:A0:16"
+        run: |
+          jarsigner -verify Soramoyou.aab
+          keytool -printcert -jarfile Soramoyou.aab > "$RUNNER_TEMP/cert.txt"
+          grep -E "SHA256|Owner" "$RUNNER_TEMP/cert.txt" || true
+          grep -qi "$EXPECTED_SHA256" "$RUNNER_TEMP/cert.txt"
+          echo "AAB signature verified (unified key)"
+          sha256sum Soramoyou.aab
+
+      - name: Upload signed release AAB
+        if: env.SIGN_AAB == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: soramoyou-release-aab
+          path: Soramoyou.aab
+          retention-days: 30
+
+      - name: Remove restored signing key
+        if: always() && env.SIGN_AAB == 'true'
+        run: rm -f "$RUNNER_TEMP/muse-unified.keystore" "$RUNNER_TEMP/.keystore-password"
