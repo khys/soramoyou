@@ -1,7 +1,7 @@
 # push / pull request: JVMテストと署名なしAPKビルド。
 # workflow_dispatch（release_aab=true、既定）か v* タグ push:
 #   上記に加えて統一鍵で署名したAABを作り、署名検証のうえ
-#   アーティファクトとして保存する。Playへのアップロードはしない。
+#   下書きRelease（ci-latest）に添付する。Playへのアップロードはしない。
 # 鍵はリポジトリの Actions Secrets にのみ置く（値はここに書かない）:
 #   MUSE_UNIFIED_KEYSTORE_B64       統一鍵 keystore の base64
 #   MUSE_UNIFIED_KEYSTORE_PASSWORD  そのパスワード
@@ -27,7 +27,7 @@ on:
         default: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -62,12 +62,22 @@ jobs:
           ln -s "$ANDROID_HOME/build-tools" "$ANDROID_TOOLCHAIN/sdk/build-tools"
           ln -s "$ANDROID_HOME/platforms" "$ANDROID_TOOLCHAIN/sdk/platforms"
           SORAMOYOU_UNSIGNED=1 bash build-manual.sh
-      - uses: actions/upload-artifact@v4
-        if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
-        with:
-          name: soramoyou-unsigned
-          path: build-manual/aligned.apk
-
+      # 取得はRelease経由のみ（artifact zipは取得先ホストが毎回変わり
+      # 承認カードが出るため不使用）。ci-latestは下書きReleaseで非公開。
+      - name: Publish APK to ci-latest draft release
+        if: (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')) && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SRC="build-manual/aligned.apk"
+          cp "$SRC" "$RUNNER_TEMP/Soramoyou-unsigned.apk"
+          if ! gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | grep -qx ci-latest; then
+            gh release create ci-latest --repo "$GITHUB_REPOSITORY" --draft \
+              --title "ci-latest" --notes "CI build assets for retrieval (draft; not a public release)" \
+              --target "$GITHUB_SHA" || true
+          fi
+          gh release upload ci-latest "$RUNNER_TEMP/Soramoyou-unsigned.apk" --repo "$GITHUB_REPOSITORY" --clobber
+          sha256sum "$RUNNER_TEMP/Soramoyou-unsigned.apk"
       - name: Restore signing key from secrets
         if: env.SIGN_AAB == 'true'
         env:
@@ -110,14 +120,22 @@ jobs:
           echo "AAB signature verified (unified key)"
           sha256sum Soramoyou.aab
 
-      - name: Upload signed release AAB
+      # 取得はRelease経由のみ（artifact zipは取得先ホストが毎回変わり
+      # 承認カードが出るため不使用）。ci-latestは下書きReleaseで非公開。
+      - name: Publish signed release AAB to ci-latest draft release
         if: env.SIGN_AAB == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: soramoyou-release-aab
-          path: Soramoyou.aab
-          retention-days: 30
-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SRC="Soramoyou.aab"
+          cp "$SRC" "$RUNNER_TEMP/soramoyou.aab"
+          if ! gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | grep -qx ci-latest; then
+            gh release create ci-latest --repo "$GITHUB_REPOSITORY" --draft \
+              --title "ci-latest" --notes "CI build assets for retrieval (draft; not a public release)" \
+              --target "$GITHUB_SHA" || true
+          fi
+          gh release upload ci-latest "$RUNNER_TEMP/soramoyou.aab" --repo "$GITHUB_REPOSITORY" --clobber
+          sha256sum "$RUNNER_TEMP/soramoyou.aab"
       - name: Remove restored signing key
         if: always() && env.SIGN_AAB == 'true'
         run: rm -f "$RUNNER_TEMP/muse-unified.keystore" "$RUNNER_TEMP/.keystore-password"
