@@ -14,8 +14,8 @@ concurrency:
 on:
   push:
     paths-ignore:
-      - \"**/*.md\"
-      - \"docs/**\"
+      - "**/*.md"
+      - "docs/**"
     tags: ["v*"]
     branches: ["**"]
   pull_request:
