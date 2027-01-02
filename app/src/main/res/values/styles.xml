@@ -9,5 +9,13 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowBackground">#F7F8FA</item>
         <item name="android:windowSplashScreenBackground">#F7F8FA</item>
+        <!-- 旧View部品（ダイアログ等）でも影を付けない。
+             tests/check-flat-buttons.sh がこの指定の残存を守る。 -->
+        <item name="android:buttonStyle">@style/FlatButton</item>
+        <item name="android:buttonBarButtonStyle">@style/FlatButton</item>
+    </style>
+    <style name="FlatButton" parent="android:Widget.Material.Button">
+        <item name="android:elevation">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
     </style>
 </resources>

@@ -279,7 +279,7 @@ public final class WeatherData {
                 (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10000);
         c.setReadTimeout(10000);
-        c.setRequestProperty("User-Agent", "Soramoyou/0.7");
+        c.setRequestProperty("User-Agent", "Soramoyou/0.8");
         int status = c.getResponseCode();
         if (status < 200 || status >= 300) {
             c.disconnect();

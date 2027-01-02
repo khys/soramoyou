@@ -1,7 +1,11 @@
-import io.github.khys.soramoyou.ReportDispatch;
-import io.github.khys.soramoyou.ReportSender;
+import io.github.khys.diagnostics.ReportConfig;
+import io.github.khys.diagnostics.ReportDispatch;
+import io.github.khys.diagnostics.ReportSender;
 
-/** ReportSender / ReportDispatch pure-logic tests: bash tests/run-tests.sh */
+/** ReportSender / ReportDispatch pure-logic tests: bash tests/run-tests.sh
+ * 送信の仕組みは ui-kit repo の :diagnostics モジュール（libs/ui-kit）。
+ * ここではアプリ側の使い方（ペイロード形式・状態行）が移行後も
+ * 変わらないことを確かめる。送信先の実値は使わない。 */
 public class ReportTest {
     static int passed = 0, failed = 0;
 
@@ -12,16 +16,17 @@ public class ReportTest {
     public static void main(String[] args) {
         // Firestore payload (manual)
         String payload = ReportSender.buildPayload(
-                "io.github.khys.soramoyou", "そら模様", "0.6.0", 17,
+                "test-project", "io.github.khys.soramoyou", "そら模様",
+                "0.8", 8,
                 "manual", "uid123", "line1\n\"quoted\"", 0L);
         check("payload app", payload.contains(
                 "\"app\":{\"stringValue\":\"io.github.khys.soramoyou\"}"));
         check("payload appName", payload.contains(
                 "\"appName\":{\"stringValue\":\"そら模様\"}"));
         check("payload versionName", payload.contains(
-                "\"versionName\":{\"stringValue\":\"0.6.0\"}"));
+                "\"versionName\":{\"stringValue\":\"0.8\"}"));
         check("payload versionCode", payload.contains(
-                "\"versionCode\":{\"integerValue\":\"17\"}"));
+                "\"versionCode\":{\"integerValue\":\"8\"}"));
         check("payload kind manual", payload.contains(
                 "\"kind\":{\"stringValue\":\"manual\"}"));
         check("payload uid", payload.contains(
@@ -37,7 +42,8 @@ public class ReportTest {
 
         // Firestore payload (crash kind)
         String crashPayload = ReportSender.buildPayload(
-                "io.github.khys.soramoyou", "そら模様", "0.6.0", 17,
+                "test-project", "io.github.khys.soramoyou", "そら模様",
+                "0.8", 8,
                 "crash", "uid123", "boom", 0L);
         check("payload kind crash", crashPayload.contains(
                 "\"kind\":{\"stringValue\":\"crash\"}"));
@@ -56,7 +62,11 @@ public class ReportTest {
         check("trimBody cap", trimmed.length() <= 600000);
         check("trimBody keeps tail", big.toString().endsWith(trimmed));
         check("trimBody line boundary", !trimmed.startsWith("123456789"));
-        check("configured", ReportSender.configured());
+        check("configured", new ReportSender(
+                ReportConfig.of("test-project", "test-key", "そら模様"))
+                .configured());
+        check("unconfigured when empty", !new ReportSender(
+                ReportConfig.of("", "", "")).configured());
 
         // Status line
         String never = ReportDispatch.formatStatus(0, false, null, null, false, false);

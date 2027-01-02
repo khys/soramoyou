@@ -1,12 +1,15 @@
+build/
 build-manual/
 build-aab/
-build/
 app/build/
+tests/build/
 .gradle/
 *.apk
 *.aab
 *.idsig
-preview/
+*.keystore
+preview/*
+!preview/*-320-font13*.png
 local.properties
 __pycache__/
 PLAY-PREP.md

@@ -79,6 +79,7 @@ public class MapView extends View {
     private double markerLon;
     private boolean centerPin;
     private String attribution = "";
+    private boolean darkTheme;
     private final List<Circle> circles = new ArrayList<>();
     private final List<Polyline> polylines = new ArrayList<>();
     private CenterListener centerListener;
@@ -178,6 +179,16 @@ public class MapView extends View {
 
     public void setCenterPin(boolean on) {
         centerPin = on;
+        invalidate();
+    }
+
+    /** Dark theme: only the chrome follows (empty-tile background and
+     * the attribution strip). The map tiles themselves are the
+     * published pale map and stay as they are. */
+    public void setDarkTheme(boolean dark) {
+        if (darkTheme == dark) return;
+        darkTheme = dark;
+        setBackgroundColor(dark ? 0xFF262B32 : 0xFFE9EEF2);
         invalidate();
     }
 
@@ -288,9 +299,9 @@ public class MapView extends View {
 
         if (!attribution.isEmpty()) {
             Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-            bg.setColor(0xB3FFFFFF);
+            bg.setColor(darkTheme ? 0xB31C1F24 : 0xB3FFFFFF);
             Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-            text.setColor(Draw.NAVY);
+            text.setColor(darkTheme ? 0xFFF2F4F6 : Draw.NAVY);
             text.setTextSize(11 * density);
             float tw = text.measureText(attribution);
             float pad = 6 * density;
@@ -346,7 +357,7 @@ public class MapView extends View {
                                     top + tileDp + 0.5f), paint);
                 } else if (!radar) {
                     Paint empty = new Paint();
-                    empty.setColor(0xFFE9EEF2);
+                    empty.setColor(darkTheme ? 0xFF262B32 : 0xFFE9EEF2);
                     canvas.drawRect(left, top, left + tileDp,
                             top + tileDp, empty);
                 }
@@ -478,7 +489,7 @@ public class MapView extends View {
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
-            conn.setRequestProperty("User-Agent", "Soramoyou/0.7");
+            conn.setRequestProperty("User-Agent", "Soramoyou/0.8");
             int status = conn.getResponseCode();
             if (status < 200 || status >= 300) return null;
             byte[] bytes;

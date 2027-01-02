@@ -170,6 +170,16 @@ public final class Draw {
     public static void hourlyChart(Canvas c, float x, float y, float w,
                                    float h, List<WeatherLogic.Hour> hours,
                                    float density, float fontScale) {
+        hourlyChart(c, x, y, w, h, hours, density, fontScale, false);
+    }
+
+    /** Dark-theme variant: value/label/grid/bar colours follow the
+     * card surface so the chart stays readable. The temperature line
+     * (orange) and the widget drawing are unchanged. */
+    public static void hourlyChart(Canvas c, float x, float y, float w,
+                                   float h, List<WeatherLogic.Hour> hours,
+                                   float density, float fontScale,
+                                   boolean dark) {
         if (hours.isEmpty()) return;
         float labelH = 18 * density * fontScale;
         float topPad = 16 * density * fontScale;
@@ -197,7 +207,7 @@ public final class Draw {
         max += pad;
         min -= pad;
 
-        Paint grid = paint(0xFFE7EBEF);
+        Paint grid = paint(dark ? 0xFF3A414A : 0xFFE7EBEF);
         grid.setStyle(Paint.Style.STROKE);
         grid.setStrokeWidth(Math.max(1f, density));
         float baseY = y + topPad + chartH;
@@ -207,7 +217,7 @@ public final class Draw {
         float step = n > 1 ? w / (n - 1) : w;
 
         // Probability bars (behind the line).
-        Paint bar = paint(0xFF7FB6E4);
+        Paint bar = paint(dark ? 0xFF4A7CA8 : 0xFF7FB6E4);
         float barW = Math.max(2f, Math.min(step * 0.55f, 10 * density));
         for (int i = 0; i < n; i++) {
             double prob = hours.get(i).precipProb;
@@ -256,7 +266,8 @@ public final class Draw {
         }
         c.drawPath(path, line);
 
-        Paint value = textPaint(NAVY, 12 * density * fontScale, true,
+        Paint value = textPaint(dark ? 0xFFF2F4F6 : NAVY,
+                12 * density * fontScale, true,
                 Paint.Align.CENTER);
         if (seenMax != Double.NEGATIVE_INFINITY) {
             c.drawText(WeatherLogic.temp(seenMax),
@@ -270,7 +281,8 @@ public final class Draw {
                     minY + 16 * density * fontScale, value);
         }
 
-        Paint label = textPaint(GREY, 11 * density * fontScale, false,
+        Paint label = textPaint(dark ? 0xFFADB5BD : GREY,
+                11 * density * fontScale, false,
                 Paint.Align.CENTER);
         for (int i = 0; i < n; i++) {
             WeatherLogic.Hour hour = hours.get(i);

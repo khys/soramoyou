@@ -1,10 +1,10 @@
-# push / pull request: JVMテストと署名なしAPKビルド。
-# workflow_dispatch（release_aab=true、既定）か v* タグ push:
-#   上記に加えて統一鍵で署名したAABを作り、署名検証のうえ
+# push / pull request / workflow_dispatch / v* タグ push:
+#   JVMテスト＋debug APK＋未署名AAB（bundleRelease）を作る。
+#   workflow_dispatch か v* タグ push では、debug APK と未署名AABを
 #   下書きRelease（ci-latest）に添付する。Playへのアップロードはしない。
-# 鍵はリポジトリの Actions Secrets にのみ置く（値はここに書かない）:
-#   MUSE_UNIFIED_KEYSTORE_B64       統一鍵 keystore の base64
-#   MUSE_UNIFIED_KEYSTORE_PASSWORD  そのパスワード
+# このリポジトリは public のため署名鍵を Actions Secrets に置かない
+# （署名分離）。未署名AABを手元で署名してから配布する。
+# public リポジトリは Actions 分の省略最適化を入れず、フルCIで回す。
 name: Build
 
 concurrency:
@@ -16,15 +16,10 @@ on:
     paths-ignore:
       - "**/*.md"
       - "docs/**"
+    branches: [main]
     tags: ["v*"]
-    branches: ["**"]
   pull_request:
   workflow_dispatch:
-    inputs:
-      release_aab:
-        description: "統一鍵署名済みAABも作る"
-        type: boolean
-        default: true
 
 permissions:
   contents: write
@@ -33,109 +28,86 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      SIGN_AAB: ${{ (github.event_name == 'workflow_dispatch' && inputs.release_aab) || startsWith(github.ref, 'refs/tags/v') }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+        with:
+          # libs/ui-kit（共通UIライブラリ v0.1.7）の取得に必要
+          submodules: true
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "17"
-      - name: Unit tests
+          java-version: '17'
+
+      - name: Prepare Android SDK layout for tests
         run: |
-          mkdir -p build-manual/test-classes
-          javac -encoding UTF-8 -cp "$ANDROID_HOME/platforms/android-36/android.jar" \
-            -d build-manual/test-classes \
-            app/src/main/java/io/github/khys/soramoyou/WeatherLogic.java \
-            app/src/main/java/io/github/khys/soramoyou/ReportSender.java \
-            app/src/main/java/io/github/khys/soramoyou/ReportDispatch.java \
-            app/src/main/java/io/github/khys/soramoyou/DisasterLogic.java \
-            tests/WeatherLogicTest.java tests/ReportTest.java tests/DisasterLogicTest.java
-          java -cp build-manual/test-classes WeatherLogicTest
-          java -cp "build-manual/test-classes:$ANDROID_HOME/platforms/android-36/android.jar" ReportTest
-          java -cp build-manual/test-classes io.github.khys.soramoyou.DisasterLogicTest
-      - name: Unsigned debug build
-        if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
-        run: |
-          export ANDROID_TOOLCHAIN="$RUNNER_TEMP/toolchain"
-          mkdir -p "$ANDROID_TOOLCHAIN/sdk"
-          ln -s "$ANDROID_HOME/build-tools" "$ANDROID_TOOLCHAIN/sdk/build-tools"
-          ln -s "$ANDROID_HOME/platforms" "$ANDROID_TOOLCHAIN/sdk/platforms"
-          SORAMOYOU_UNSIGNED=1 bash build-manual.sh
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          mkdir -p "$RUNNER_TEMP/toolchain"
+          ln -s "$ANDROID_SDK_ROOT" "$RUNNER_TEMP/toolchain/sdk"
+          ln -s "$JAVA_HOME" "$RUNNER_TEMP/toolchain/jdk"
+          echo "ANDROID_TOOLCHAIN=$RUNNER_TEMP/toolchain" >> "$GITHUB_ENV"
+
+      - name: Run JVM tests
+        run: bash tests/run-tests.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+          cache-provider: basic
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Check merged-manifest permissions
+        run: python3 tests/check-merged-permissions.py
+
       # 取得はRelease経由のみ（artifact zipは取得先ホストが毎回変わり
       # 承認カードが出るため不使用）。ci-latestは下書きReleaseで非公開。
-      - name: Publish APK to ci-latest draft release
-        if: (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')) && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/'))
+      - name: Publish debug APK to ci-latest draft release
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          SRC="build-manual/aligned.apk"
-          cp "$SRC" "$RUNNER_TEMP/Soramoyou-unsigned.apk"
+          SRC="$(ls app/build/outputs/apk/debug/*.apk)"
+          cp "$SRC" "$RUNNER_TEMP/Soramoyou-debug.apk"
           if ! gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | grep -qx ci-latest; then
             gh release create ci-latest --repo "$GITHUB_REPOSITORY" --draft \
               --title "ci-latest" --notes "CI build assets for retrieval (draft; not a public release)" \
               --target "$GITHUB_SHA" || true
           fi
-          gh release upload ci-latest "$RUNNER_TEMP/Soramoyou-unsigned.apk" --repo "$GITHUB_REPOSITORY" --clobber
-          sha256sum "$RUNNER_TEMP/Soramoyou-unsigned.apk"
-      - name: Restore signing key from secrets
-        if: env.SIGN_AAB == 'true'
-        env:
-          KEYSTORE_B64: ${{ secrets.MUSE_UNIFIED_KEYSTORE_B64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.MUSE_UNIFIED_KEYSTORE_PASSWORD }}
+          gh release upload ci-latest "$RUNNER_TEMP/Soramoyou-debug.apk" --repo "$GITHUB_REPOSITORY" --clobber
+          sha256sum "$RUNNER_TEMP/Soramoyou-debug.apk"
+
+      - name: Build unsigned release AAB
+        run: gradle :app:bundleRelease --stacktrace
+
+      - name: Check unsigned AAB
         run: |
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "ERROR: MUSE_UNIFIED_KEYSTORE_B64 / MUSE_UNIFIED_KEYSTORE_PASSWORD secret is not registered" >&2
+          AAB="$(ls app/build/outputs/bundle/release/*.aab)"
+          # 未署名であること（署名は手元で行う）。
+          if jarsigner -verify "$AAB" 2>/dev/null | grep -q "jar verified"; then
+            echo "ERROR: AAB is already signed" >&2
             exit 1
           fi
-          umask 077
-          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/muse-unified.keystore"
-          printf '%s' "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/.keystore-password"
-          chmod 600 "$RUNNER_TEMP/muse-unified.keystore" "$RUNNER_TEMP/.keystore-password"
-
-      - name: Build signed release AAB
-        if: env.SIGN_AAB == 'true'
-        env:
-          MUSE_UNIFIED_KS: ${{ runner.temp }}/muse-unified.keystore
-          MUSE_UNIFIED_PW_FILE: ${{ runner.temp }}/.keystore-password
-        run: |
-          export ANDROID_TOOLCHAIN="$RUNNER_TEMP/toolchain"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "build-tools;36.0.0" >/dev/null
-          mkdir -p "$ANDROID_TOOLCHAIN/dl"
-          curl -fsSL -o "$ANDROID_TOOLCHAIN/dl/bundletool-all-1.18.3.jar" \
-            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
-          bash build-manual.sh
-          bash build-aab.sh
-
-      - name: Verify AAB signature
-        if: env.SIGN_AAB == 'true'
-        env:
-          EXPECTED_SHA256: "85:A5:B4:D2:11:1E:6C:0C:04:E4:00:55:27:E6:04:B6:A2:BB:A4:2D:35:74:11:07:73:E5:BD:D5:58:DD:A0:16"
-        run: |
-          jarsigner -verify Soramoyou.aab
-          keytool -printcert -jarfile Soramoyou.aab > "$RUNNER_TEMP/cert.txt"
-          grep -E "SHA256|Owner" "$RUNNER_TEMP/cert.txt" || true
-          grep -qi "$EXPECTED_SHA256" "$RUNNER_TEMP/cert.txt"
-          echo "AAB signature verified (unified key)"
-          sha256sum Soramoyou.aab
+          echo "unsigned AAB ready for local signing: $AAB"
+          sha256sum "$AAB"
 
       # 取得はRelease経由のみ（artifact zipは取得先ホストが毎回変わり
       # 承認カードが出るため不使用）。ci-latestは下書きReleaseで非公開。
-      - name: Publish signed release AAB to ci-latest draft release
-        if: env.SIGN_AAB == 'true'
+      - name: Publish unsigned release AAB to ci-latest draft release
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          SRC="Soramoyou.aab"
-          cp "$SRC" "$RUNNER_TEMP/soramoyou.aab"
+          SRC="$(ls app/build/outputs/bundle/release/*.aab)"
+          cp "$SRC" "$RUNNER_TEMP/Soramoyou-unsigned.aab"
           if ! gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | grep -qx ci-latest; then
             gh release create ci-latest --repo "$GITHUB_REPOSITORY" --draft \
               --title "ci-latest" --notes "CI build assets for retrieval (draft; not a public release)" \
               --target "$GITHUB_SHA" || true
           fi
-          gh release upload ci-latest "$RUNNER_TEMP/soramoyou.aab" --repo "$GITHUB_REPOSITORY" --clobber
-          sha256sum "$RUNNER_TEMP/soramoyou.aab"
-      - name: Remove restored signing key
-        if: always() && env.SIGN_AAB == 'true'
-        run: rm -f "$RUNNER_TEMP/muse-unified.keystore" "$RUNNER_TEMP/.keystore-password"
+          gh release upload ci-latest "$RUNNER_TEMP/Soramoyou-unsigned.aab" --repo "$GITHUB_REPOSITORY" --clobber
+          sha256sum "$RUNNER_TEMP/Soramoyou-unsigned.aab"

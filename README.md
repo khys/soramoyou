@@ -21,6 +21,8 @@
 - **地点**：現在地と登録地点を切り替えられます。登録地点は地名検索と
   地図ピン（中心ピンを合わせて登録、名前は編集可能）で追加し、
   並び替え・削除もできます。設定は端末ごとで、同期はしません
+- **表示テーマ**：システムに従う／明るい／暗いから選べます
+  （ウィジェットの見た目は変わりません）
 - **予報モデル**：自動選択／気象庁モデル／ECMWFモデルから選べます
 - **ウィジェット**：
   - 統合時計：時刻・日付・次のアラーム・現在の天気・週間予報。
@@ -57,10 +59,15 @@
 
 ## ビルド
 
-依存ライブラリなし（Android SDK build-tools のみ）。
-`bash build-manual.sh` で署名済み APK を生成します。
-署名なしで確認だけしたい場合は `SORAMOYOU_UNSIGNED=1 bash build-manual.sh`。
-Gradle でもビルドできます（`app/build.gradle`）。
+Android SDK と JDK 17 が必要です。共通UIライブラリ
+[ui-kit](https://github.com/khys/ui-kit) を git submodule として
+使っているため、最初に取得してください。
+
+```sh
+git submodule update --init
+./gradlew :app:assembleDebug   # デバッグAPK
+./gradlew :app:bundleRelease   # 未署名AAB（配布時に署名します）
+```
 
 - テスト：`bash tests/run-tests.sh`
 - アイコン再生成：`python3 tools/make-icons.py`
